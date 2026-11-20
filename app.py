@@ -1,6 +1,7 @@
 """Entry point of the shared ai-rag CDK app.
 
 Context (cdk.json or -c key=value):
+  githubImmutableSubjects  JSON {repo: "owner@id/repo@id"} for repos with immutable OIDC subjects
   githubUser         GitHub username used in OIDC trust subjects (or env GH_USER)
   alertEmail         address for budget and alarm mail (default: placeholder)
   monthlyBudgetUsd   monthly budget limit in USD (default: 50)
@@ -9,6 +10,7 @@ Context (cdk.json or -c key=value):
   nag                set to "false" to skip cdk-nag
 """
 
+import json
 import os
 
 import aws_cdk as cdk
@@ -19,6 +21,13 @@ from stacks.common import PROJECT, REGION
 from stacks.foundation import FoundationStack
 from stacks.guardrails import GuardrailsStack
 from stacks.search import SearchStack
+
+
+def _json_context(app: cdk.App, key: str) -> dict[str, str]:
+    value = app.node.try_get_context(key)
+    if not value:
+        return {}
+    return value if isinstance(value, dict) else json.loads(value)
 
 
 def build_app(context: dict | None = None) -> cdk.App:
@@ -42,6 +51,7 @@ def build_app(context: dict | None = None) -> cdk.App:
         alert_email=app.node.try_get_context("alertEmail") or "alerts@example.com",
         monthly_budget_usd=float(app.node.try_get_context("monthlyBudgetUsd") or 50),
         existing_oidc_provider_arn=app.node.try_get_context("existingOidcProviderArn"),
+        immutable_subjects=_json_context(app, "githubImmutableSubjects"),
         description="ai-rag: buckets, alerts, budget, GitHub OIDC roles",
     )
     search = SearchStack(

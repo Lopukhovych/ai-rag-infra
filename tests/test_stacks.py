@@ -328,3 +328,37 @@ def test_cdk_nag_has_no_findings():
         pattern = Match.string_like_regexp("AwsSolutions-.*")
         assert annotations.find_error("*", pattern) == [], stack.stack_name
         assert annotations.find_warning("*", pattern) == [], stack.stack_name
+
+
+def test_immutable_subjects_are_trusted_alongside_plain_ones():
+    app = build_app(
+        {
+            "githubUser": "octo",
+            "alertEmail": "me@example.com",
+            "nag": "false",
+            "githubImmutableSubjects": json.dumps(
+                {"ai-rag-data": "octo@1/ai-rag-data@2"}
+            ),
+        }
+    )
+    stack = next(
+        c for c in app.node.children if getattr(c, "stack_name", "") == "AiRagFoundation"
+    )
+    roles = _roles(Template.from_stack(stack))
+    deploy = roles["gh-ai-rag-data-deploy"]["Properties"]["AssumeRolePolicyDocument"][
+        "Statement"
+    ][0]["Condition"]["StringEquals"]["token.actions.githubusercontent.com:sub"]
+    assert deploy == [
+        "repo:octo/ai-rag-data:environment:production",
+        "repo:octo@1/ai-rag-data@2:environment:production",
+    ]
+    ci = roles["gh-ai-rag-data-ci"]["Properties"]["AssumeRolePolicyDocument"][
+        "Statement"
+    ][0]["Condition"]["StringLike"]["token.actions.githubusercontent.com:sub"]
+    assert "repo:octo@1/ai-rag-data@2:pull_request" in ci
+    # other repos stay on the plain subject
+    other = next(r for r in REPOS if r != "ai-rag-data")
+    plain = roles[f"gh-{other}-deploy"]["Properties"]["AssumeRolePolicyDocument"][
+        "Statement"
+    ][0]["Condition"]["StringEquals"]["token.actions.githubusercontent.com:sub"]
+    assert plain == f"repo:octo/{other}:environment:production"

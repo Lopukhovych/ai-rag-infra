@@ -26,10 +26,14 @@ class FoundationStack(Stack):
         alert_email: str,
         monthly_budget_usd: float,
         existing_oidc_provider_arn: str | None = None,
+        immutable_subjects: dict[str, str] | None = None,
         **kwargs,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
         self.github_user = github_user
+        # repo name -> "<owner>@<owner_id>/<repo>@<repo_id>". Repos with immutable OIDC
+        # subject claims send this form instead of "<owner>/<repo>"; trust both.
+        self.immutable_subjects = immutable_subjects or {}
 
         self._create_buckets()
         self._create_alerts(alert_email, monthly_budget_usd)
@@ -182,7 +186,9 @@ class FoundationStack(Stack):
         guardrail_arn = f"arn:aws:bedrock:{region}:{account}:guardrail/*"
 
         for repo in REPOS:
-            subject_base = f"repo:{self.github_user}/{repo}"
+            subject_bases = [f"repo:{self.github_user}/{repo}"]
+            if repo in self.immutable_subjects:
+                subject_bases.append(f"repo:{self.immutable_subjects[repo]}")
             ci_role = iam.Role(
                 self,
                 f"{self._pascal(repo)}CiRole",
@@ -196,8 +202,9 @@ class FoundationStack(Stack):
                         },
                         "StringLike": {
                             f"{GITHUB_OIDC_HOST}:sub": [
-                                f"{subject_base}:pull_request",
-                                f"{subject_base}:ref:refs/heads/*",
+                                f"{base}:{suffix}"
+                                for base in subject_bases
+                                for suffix in ("pull_request", "ref:refs/heads/*")
                             ]
                         },
                     },
@@ -213,7 +220,11 @@ class FoundationStack(Stack):
                     {
                         "StringEquals": {
                             f"{GITHUB_OIDC_HOST}:aud": "sts.amazonaws.com",
-                            f"{GITHUB_OIDC_HOST}:sub": f"{subject_base}:environment:production",
+                            f"{GITHUB_OIDC_HOST}:sub": (
+                                f"{subject_bases[0]}:environment:production"
+                                if len(subject_bases) == 1
+                                else [f"{b}:environment:production" for b in subject_bases]
+                            ),
                         }
                     },
                 ),

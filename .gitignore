@@ -8,3 +8,6 @@ cdk.out/
 __pycache__/
 .idea/
 .env
+seed-passwords.json
+.env.shared
+_fix/

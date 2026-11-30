@@ -28,7 +28,7 @@ jobs:
           ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
           IMMUTABLE_SUBJECTS: ${{ vars.IMMUTABLE_SUBJECTS }}
         run: |
-          uv run cdk deploy --all --require-approval never \
+          uv run cdk deploy AiRagFoundation AiRagAuth AiRagGuardrails --require-approval never \
             -c githubUser=Lopukhovych \
             -c alertEmail="$ALERT_EMAIL" \
             -c monthlyBudgetUsd=30 \

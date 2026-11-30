@@ -136,3 +136,29 @@ Other repos read these under `/ai-rag/` (account ID masked):
 Test users: `scripts/seed_users.py` creates the 30 users from the ai-rag-data `users.jsonl` in Cognito (email is the username, role is the group, `custom:tenant_id` is the tenant).
 
 Bedrock model invocation logging is intentionally off: it would write prompts and retrieved documents to logs. Per-request traces go to the 90-day traces bucket instead.
+
+## Published SSM parameters
+
+Other repos read these under `/ai-rag/` (account ID masked):
+
+```
+/ai-rag/bedrock/guardrail-id                    bt6xx17bckjj
+/ai-rag/bedrock/guardrail-version               1
+/ai-rag/cognito/domain                          ai-rag-<account>.auth.us-east-1.amazoncognito.com
+/ai-rag/cognito/user-pool-id                    us-east-1_vfsxvNvIL
+/ai-rag/iam/<repo>/ci-role-arn                  arn:aws:iam::<account>:role/gh-<repo>-ci
+/ai-rag/iam/<repo>/deploy-role-arn              arn:aws:iam::<account>:role/gh-<repo>-deploy
+/ai-rag/opensearch/domain-arn                   arn:aws:es:us-east-1:<account>:domain/ai-rag-search
+/ai-rag/opensearch/endpoint                     search-ai-rag-search-<id>.us-east-1.es.amazonaws.com
+/ai-rag/s3/data-bucket                          airagfoundation-databucket...
+/ai-rag/s3/evals-bucket                         airagfoundation-evalsbucket...
+/ai-rag/s3/audit-bucket                         airagfoundation-auditbucket...
+/ai-rag/s3/traces-bucket                        airagfoundation-tracesbucket...
+/ai-rag/sns/alerts-topic-arn                    arn:aws:sns:us-east-1:<account>:ai-rag-alerts
+```
+
+`<repo>` is one of `ai-rag-data`, `ai-rag-infra`, `enterprise-rag-qa`, `evalkit`, `ops-desk-agents`, `workplace-copilot`. Print them as `.env` lines with `scripts/print_env.sh`.
+
+Test users: `scripts/seed_users.py` creates the 30 users from the ai-rag-data `users.jsonl` in Cognito (email is the username, role is the group, `custom:tenant_id` is the tenant).
+
+Bedrock model invocation logging is intentionally off: it would write prompts and retrieved documents to logs. Per-request traces go to the 90-day traces bucket instead.

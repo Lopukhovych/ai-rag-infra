@@ -64,7 +64,7 @@ def seed(client, pool_id: str, users: list[dict]) -> dict[str, str]:
     """Create missing users and assert group membership. Returns {user_id: password} for new users."""
     created: dict[str, str] = {}
     for u in users:
-        name = u["user_id"]
+        name = u["email"]  # pool signs in by email
         try:
             client.admin_get_user(UserPoolId=pool_id, Username=name)
         except client.exceptions.UserNotFoundException:
@@ -82,7 +82,7 @@ def seed(client, pool_id: str, users: list[dict]) -> dict[str, str]:
             client.admin_set_user_password(
                 UserPoolId=pool_id, Username=name, Password=password, Permanent=True
             )
-            created[name] = password
+            created[u["user_id"]] = password
         client.admin_add_user_to_group(
             UserPoolId=pool_id, Username=name, GroupName=u["role"]
         )

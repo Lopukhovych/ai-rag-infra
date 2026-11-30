@@ -1,0 +1,27 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g aws-cdk
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -q
+      - name: Synth (cdk-nag runs here; any unsuppressed finding fails the build)
+        run: |
+          uv run cdk synth --all --quiet \
+            -c githubUser=Lopukhovych \
+            -c alertEmail=ci@example.com \
+            -c monthlyBudgetUsd=30

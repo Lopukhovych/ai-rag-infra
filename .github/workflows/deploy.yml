@@ -1,0 +1,35 @@
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency: deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g aws-cdk
+      - run: uv sync --frozen
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Deploy all stacks
+        env:
+          ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+          IMMUTABLE_SUBJECTS: ${{ vars.IMMUTABLE_SUBJECTS }}
+        run: |
+          uv run cdk deploy --all --require-approval never \
+            -c githubUser=Lopukhovych \
+            -c alertEmail="$ALERT_EMAIL" \
+            -c monthlyBudgetUsd=30 \
+            -c "githubImmutableSubjects=$IMMUTABLE_SUBJECTS"

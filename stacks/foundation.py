@@ -223,7 +223,9 @@ class FoundationStack(Stack):
                             f"{GITHUB_OIDC_HOST}:sub": (
                                 f"{subject_bases[0]}:environment:production"
                                 if len(subject_bases) == 1
-                                else [f"{b}:environment:production" for b in subject_bases]
+                                else [
+                                    f"{b}:environment:production" for b in subject_bases
+                                ]
                             ),
                         }
                     },
@@ -337,10 +339,26 @@ class FoundationStack(Stack):
                     )
                 )
             if repo == "ai-rag-data":
+                # Write-once publish: `aws s3 sync` lists the destination and the
+                # workflow HEADs MANIFEST.json first. HEAD returns 404 (not 403) for a
+                # missing key only when the caller may list the bucket.
                 deploy_role.add_to_policy(
                     iam.PolicyStatement(
-                        actions=["s3:PutObject", "s3:AbortMultipartUpload"],
+                        actions=[
+                            "s3:PutObject",
+                            "s3:GetObject",
+                            "s3:AbortMultipartUpload",
+                        ],
                         resources=[self.data_bucket.arn_for_objects("ai-rag-data/*")],
+                    )
+                )
+                deploy_role.add_to_policy(
+                    iam.PolicyStatement(
+                        actions=["s3:ListBucket"],
+                        resources=[self.data_bucket.bucket_arn],
+                        conditions={
+                            "StringLikeIfExists": {"s3:prefix": ["ai-rag-data/*"]}
+                        },
                     )
                 )
 

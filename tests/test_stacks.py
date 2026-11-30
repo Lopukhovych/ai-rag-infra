@@ -342,7 +342,9 @@ def test_immutable_subjects_are_trusted_alongside_plain_ones():
         }
     )
     stack = next(
-        c for c in app.node.children if getattr(c, "stack_name", "") == "AiRagFoundation"
+        c
+        for c in app.node.children
+        if getattr(c, "stack_name", "") == "AiRagFoundation"
     )
     roles = _roles(Template.from_stack(stack))
     deploy = roles["gh-ai-rag-data-deploy"]["Properties"]["AssumeRolePolicyDocument"][
@@ -362,3 +364,23 @@ def test_immutable_subjects_are_trusted_alongside_plain_ones():
         "Statement"
     ][0]["Condition"]["StringEquals"]["token.actions.githubusercontent.com:sub"]
     assert plain == f"repo:octo/{other}:environment:production"
+
+
+def test_data_deploy_role_can_list_head_and_put_under_its_prefix(foundation):
+    policies = foundation.find_resources("AWS::IAM::Policy")
+    statements = []
+    for pol in policies.values():
+        doc = pol["Properties"]["PolicyDocument"]["Statement"]
+        roles = pol["Properties"]["Roles"]
+        if any("AiRagDataDeployRole" in json.dumps(r) for r in roles):
+            statements += doc
+    actions = {
+        a
+        for st in statements
+        for a in ([st["Action"]] if isinstance(st["Action"], str) else st["Action"])
+    }
+    assert {"s3:PutObject", "s3:GetObject", "s3:ListBucket"} <= actions
+    listing = next(st for st in statements if st["Action"] == "s3:ListBucket")
+    assert listing["Condition"] == {
+        "StringLikeIfExists": {"s3:prefix": ["ai-rag-data/*"]}
+    }

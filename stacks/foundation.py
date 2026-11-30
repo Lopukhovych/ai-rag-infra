@@ -267,10 +267,53 @@ class FoundationStack(Stack):
                     resources=[self.evals_bucket.arn_for_objects(f"{repo}/*")],
                 )
             )
+            # evalkit uploads CI results under evalkit/<repo>/ and reads DVC data
             ci_role.add_to_policy(
                 iam.PolicyStatement(
-                    actions=["s3:PutObject"],
+                    actions=["s3:GetObject", "s3:PutObject"],
+                    resources=[
+                        self.evals_bucket.arn_for_objects(f"evalkit/{repo}/*"),
+                    ],
+                )
+            )
+            ci_role.add_to_policy(
+                iam.PolicyStatement(
+                    actions=["s3:GetObject"],
+                    resources=[self.evals_bucket.arn_for_objects("dvc/*")],
+                )
+            )
+            ci_role.add_to_policy(
+                iam.PolicyStatement(
+                    actions=["s3:ListBucket"],
+                    resources=[self.evals_bucket.bucket_arn],
+                    conditions={
+                        "StringLike": {
+                            "s3:prefix": [f"{repo}/*", f"evalkit/{repo}/*", "dvc/*"]
+                        }
+                    },
+                )
+            )
+            ci_role.add_to_policy(
+                iam.PolicyStatement(
+                    actions=["s3:PutObject", "s3:GetObject"],
                     resources=[self.traces_bucket.arn_for_objects(f"traces/{repo}/*")],
+                )
+            )
+            ci_role.add_to_policy(
+                iam.PolicyStatement(
+                    actions=["s3:ListBucket"],
+                    resources=[self.traces_bucket.bucket_arn],
+                    conditions={"StringLike": {"s3:prefix": [f"traces/{repo}/*"]}},
+                )
+            )
+            # online scoring publishes AiRag/OnlineQuality (the API has no resource-level ARNs)
+            ci_role.add_to_policy(
+                iam.PolicyStatement(
+                    actions=["cloudwatch:PutMetricData"],
+                    resources=["*"],
+                    conditions={
+                        "StringEquals": {"cloudwatch:namespace": "AiRag/OnlineQuality"}
+                    },
                 )
             )
             ci_role.add_to_policy(
